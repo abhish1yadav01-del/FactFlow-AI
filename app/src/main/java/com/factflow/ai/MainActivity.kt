@@ -156,6 +156,12 @@ private fun Workspace(
     var chosen by remember { mutableStateOf<Uri?>(null) }
     LaunchedEffect(videos) { if (chosen == null || videos.none { it.uri == chosen }) chosen = videos.firstOrNull()?.uri }
     val clip = videos.firstOrNull { it.uri == chosen } ?: videos.firstOrNull()
+    val audioClip = files.firstOrNull { it.mime.startsWith("audio/") }
+    val audioPlayer = remember(audioClip?.uri) {
+        audioClip?.let { ExoPlayer.Builder(context).build().apply { setMediaItem(MediaItem.fromUri(it.uri)); prepare() } }
+    }
+    var audioPlaying by remember(audioClip?.uri) { mutableStateOf(false) }
+    DisposableEffect(audioPlayer) { onDispose { audioPlayer?.release() } }
     val duration = clip?.duration ?: 0L
     var start by remember(clip?.uri) { mutableFloatStateOf(0f) }
     var end by remember(clip?.uri, duration) { mutableFloatStateOf(duration.toFloat()) }
@@ -295,6 +301,29 @@ private fun Workspace(
             }, modifier = Modifier.fillMaxWidth()) { Text("Share exported video") }
         }
 
+
+        if (audioClip != null && audioPlayer != null) {
+            HorizontalDivider()
+            Text("AUDIO / VOICEOVER PREVIEW", style = MaterialTheme.typography.titleMedium)
+            Text(audioClip.name, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    if (audioPlaying) {
+                        audioPlayer.pause()
+                        audioPlaying = false
+                    } else {
+                        audioPlayer.play()
+                        audioPlaying = true
+                    }
+                }) { Text(if (audioPlaying) "Pause audio" else "Play audio") }
+                OutlinedButton(onClick = {
+                    audioPlayer.seekTo(0)
+                    audioPlayer.pause()
+                    audioPlaying = false
+                }) { Text("Stop / rewind") }
+            }
+            Text("Preview only: imported audio is not yet mixed into the exported video.")
+        }
 
         HorizontalDivider()
         Text("STORY SCRIPT & OFFLINE EDIT PLANNER", style = MaterialTheme.typography.titleMedium)

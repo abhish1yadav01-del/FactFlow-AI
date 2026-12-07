@@ -332,7 +332,7 @@ private fun Workspace(
                 val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                 directory.mkdirs()
                 val edl = File(directory, "FactFlow_EditPlan_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.json")
-                val ranked = rankClipsForScript(videos, storyScript)
+                val ranked = rankClipsForScript(videos, storyScript).sortedWith(compareByDescending<Pair<ClipFile, Int>> { it.second }.thenBy { videos.indexOf(it.first) })
                 val json = JSONObject().put("script", storyScript).put("createdAt", System.currentTimeMillis())
                     .put("method", "offline_filename_keyword_matching")
                     .put("clips", JSONArray().apply {

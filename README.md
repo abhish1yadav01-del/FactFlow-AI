@@ -1,60 +1,52 @@
 # FactFlow AI
 
-Android-first, local-first video editing workspace designed around Hindi/Hinglish storytelling reels.
+Android-first, local-first video editing workspace for Hindi/Hinglish storytelling videos.
 
-## Current build: 0.2.0 preview
+## Current build: 0.4.0 preview
 
-Implemented in source:
-- Import multiple video, audio and image files through Android's document picker.
-- Read media type and duration for audio/video files.
-- Preview imported video with Media3 playback controls.
-- Select a video and set start/end trim points.
-- Render a trimmed MP4 locally with Media3 Transformer.
-- Share a completed export through Android's secure FileProvider.
+Implemented in the Android app:
+- Import multiple video, audio and image files using Android's document picker.
+- Retain read access to imported media and save the media bin locally.
+- Preview videos using Media3.
+- Trim a selected video and export it as MP4.
+- Assemble multiple imported video clips into one MP4 in import order using Media3 Transformer.
+- Create, edit, retime and delete Hindi/Hinglish/English subtitle cues.
+- Save and restore subtitle drafts with the local project.
+- Export subtitle cues as UTF-8 SubRip (.srt) and share them.
+- Share completed MP4 exports through Android's secure FileProvider.
+- CI builds a debug APK on pushes to main.
 
-Not implemented yet:
-- Automatic speech recognition/transcription or Hindi proofreading.
-- Story/scene understanding, best-take selection or automatic multi-clip assembly.
-- Automatic B-roll selection or image generation.
-- Animated captions, typography templates, transitions or motion graphics.
-- Voice isolation/noise reduction, music mixing or automatic ducking.
-- Full automated quality inspection, retry logic or crash-resumable project timeline.
-- A one-tap AI Auto Edit director.
+Important limitations (not yet implemented):
+- No speech-to-text engine is integrated. Subtitles must currently be entered manually.
+- Multi-clip assembly follows import order; it does not understand narration, detect scenes, choose takes or determine story order.
+- Subtitle files are exported separately; captions are not yet burned into the video.
+- No automatic silence/mistake removal, script-to-footage matching, AI B-roll, animated captions, transitions or motion graphics.
+- No audio ducking, voice isolation, noise reduction, music/SFX mixing or audio mastering.
+- No automatic color matching, subject tracking, face tracking or smart reframing.
+- No full quality engine for black/frozen-frame detection, sync validation, automatic repair or resumable rendering.
+- No guarantee of offline AI or unlimited free cloud AI.
 
-The current preview is a real media-import/preview/trim/export foundation, **not** the finished AI editor. Do not use it as a claim that all roadmap features are available.
+This is a functional editing foundation and not yet the complete one-tap AI editor described in the product specification. The app has not been physically validated on every supported Android device.
 
 ## Build and download
 
-GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispatch. Open the repository's Actions tab, select a successful **Android APK** run, and download the `FactFlow-AI-debug-apk` artifact. The artifact is a debug build, not a Play Store release. Install only builds from this repository that you trust.
+GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispatch. Open the repository's Actions tab, select a successful **Android APK** run, and download the `FactFlow-AI-debug-apk` artifact. It is a debug build, not a Play Store release.
 
 ## Design principles
 
-- Core editing should not require a paid subscription or cloud account.
-- Keep media on-device by default; any future online processing must be optional and clearly disclosed.
-- Never silently discard source media.
-- Keep edits reversible and preserve project state.
-- Do not cut syllables, words or useful pauses when speech editing is introduced.
-- Narration is the primary track; music and effects must remain subordinate.
-- Avoid unrelated B-roll, repetitive zooms, deceptive hooks and excessive transitions.
-- Verify successful export before showing a success state.
+- Keep core editing local-first and avoid mandatory paid services.
+- Preserve source media and keep project edits reversible where possible.
+- Never silently cut words, syllables or meaningful pauses.
+- Keep narration intelligible and primary.
+- Avoid unrelated B-roll, repetitive effects and deceptive retention tactics.
+- Verify exports and clearly report errors instead of claiming success.
 
 ## Build requirements
 
 - Android Gradle Plugin 8.7.3
 - Kotlin 2.0.21
 - Java 17
-- Gradle 8.9 (GitHub Actions provisioned)
+- Gradle 8.9 (provisioned in GitHub Actions)
 - Android compile SDK 35, min SDK 26
 
-See:
-- `docs/PRODUCT_SPEC.md` — full product requirements
-- `docs/ARCHITECTURE.md` — proposed modular architecture and constraints
-- `docs/TEST_PLAN.md` — build and device validation checklist
-- `knowledge-base/` — editorial rules intended for the future editing engines
-
-
-## Version 0.3.0 milestone
-- Project media references and subtitle drafts are saved locally and restored on next launch.
-- Create, edit, time, delete, and export Hindi/Hinglish/English subtitle cues as UTF-8 SubRip (.srt).
-- Subtitle export is a separate file; it is not yet burned into the MP4.
-- Automatic speech recognition, AI story editing, multi-clip composition, audio mixing, and automated quality repair remain future milestones.
+See `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md`, `docs/TEST_PLAN.md` and `knowledge-base/`.

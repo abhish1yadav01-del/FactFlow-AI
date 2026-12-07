@@ -172,6 +172,9 @@ private fun Workspace(
     var storyScript by remember { mutableStateOf(context.getSharedPreferences(PROJECT_PREFS, 0).getString("story_script", "") ?: "") }
     var planScores by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var planReady by remember { mutableStateOf(false) }
+    var inspection by remember { mutableStateOf<MediaInspection?>(null) }
+    var inspectionBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(storyScript) {
         context.getSharedPreferences(PROJECT_PREFS, 0).edit().putString("story_script", storyScript).apply()
@@ -241,6 +244,54 @@ private fun Workspace(
             ) { Text(if (busy) "Rendering…" else "Export trimmed MP4") }
         } else {
             Text("Import a video to preview and trim it.")
+        }
+
+        if (clip != null) {
+            OutlinedButton(
+                enabled = !inspectionBusy,
+                onClick = {
+                    inspectionBusy = true
+                    inspection = null
+                    status = "Inspecting sampled video frames on this device…"
+                    scope.launch {
+                        try {
+                            inspection = MediaIntelligence.inspect(context, clip.uri)
+                            val report = inspection
+                            status = if (report != null) {
+                                "Inspection complete: ${report.boundaries.size} likely visual cut(s), ${report.blackLikeSamples} nearly-black sample(s)."
+                            } else "Inspection did not return a report."
+                        } catch (error: Exception) {
+                            status = "Video inspection failed: ${error.message ?: "Unknown error"}"
+                        } finally {
+                            inspectionBusy = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (inspectionBusy) "Inspecting footage…" else "Inspect selected video (offline)") }
+            inspection?.let { report ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("FOOTAGE INSPECTION", style = MaterialTheme.typography.titleSmall)
+                        Text("Duration: ${time(report.durationMs)} • Samples: ${report.samples.size}")
+                        Text("Likely scene changes: ${report.boundaries.size} • Nearly-black samples: ${report.blackLikeSamples}")
+                        Text("Repeated visual-pattern runs: ${report.repeatedSampleRuns}")
+                        report.warnings.forEach { warning ->
+                            Text("• $warning", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (report.boundaries.isNotEmpty()) {
+                            Text("Likely cut points", style = MaterialTheme.typography.labelLarge)
+                            report.boundaries.take(20).forEach { boundary ->
+                                Text("${time(boundary.timeMs)}  •  visual change ${"%.2f".format(Locale.US, boundary.visualChange)}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Text(
+                            "This is visual-change detection, not AI object/action recognition or story understanding.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
         }
 
         if (videos.size >= 2) {

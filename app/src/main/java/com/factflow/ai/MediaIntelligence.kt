@@ -125,7 +125,7 @@ object MediaIntelligence {
     private fun signature(bitmap: Bitmap): IntArray {
         val width = bitmap.width.coerceAtLeast(1)
         val height = bitmap.height.coerceAtLeast(1)
-        val bins = IntArray(16)
+        val grid = IntArray(32 * 18)
         var total = 0L
         var count = 0
         for (gy in 0 until 18) {
@@ -139,20 +139,18 @@ object MediaIntelligence {
                 val luma = (0.2126 * r + 0.7152 * g + 0.0722 * b).toInt()
                 total += luma
                 count++
-                bins[(luma / 16).coerceIn(0, 15)]++
+                grid[count - 1] = (luma / 16).coerceIn(0, 15)
             }
         }
-        return intArrayOf((total * 100 / count).toInt(), *bins)
+        return intArrayOf((total * 100 / count).toInt(), *grid)
     }
 
     private fun normalizedDifference(a: IntArray, b: IntArray): Double {
-        if (a.isEmpty() || a.size != b.size) return 0.0
-        val totalA = a.sum().coerceAtLeast(1)
-        val totalB = b.sum().coerceAtLeast(1)
+        if (a.size < 2 || a.size != b.size) return 0.0
         var difference = 0.0
-        for (i in a.indices) {
-            difference += abs(a[i].toDouble() / totalA - b[i].toDouble() / totalB)
+        for (i in 1 until a.size) {
+            difference += abs(a[i] - b[i]).toDouble() / 15.0
         }
-        return difference / 2.0
+        return difference / (a.size - 1)
     }
 }

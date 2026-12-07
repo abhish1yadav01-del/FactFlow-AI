@@ -142,7 +142,8 @@ private fun Workspace(
     import: () -> Unit,
     remove: (ClipFile) -> Unit,
     move: (ClipFile, Int) -> Unit,
-    updateSubtitles: (List<SubtitleCue>) -> Unit
+    updateSubtitles: (List<SubtitleCue>) -> Unit,
+    onApplySuggestedOrder: (List<ClipFile>) -> Unit
 ) {
     val context = LocalContext.current
     val videos = files.filter { it.mime.startsWith("video/") }
@@ -156,6 +157,13 @@ private fun Workspace(
     var busy by remember { mutableStateOf(false) }
     var sequenceBusy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<File?>(null) }
+    var storyScript by remember { mutableStateOf(context.getSharedPreferences(PROJECT_PREFS, 0).getString("story_script", "") ?: "") }
+    var planScores by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var planReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(storyScript) {
+        context.getSharedPreferences(PROJECT_PREFS, 0).edit().putString("story_script", storyScript).apply()
+    }
 
     LaunchedEffect(files, subtitles) {
         withContext(Dispatchers.IO) { saveProject(context, files, subtitles) }
@@ -281,6 +289,59 @@ private fun Workspace(
             }, modifier = Modifier.fillMaxWidth()) { Text("Share exported video") }
         }
 
+
+        HorizontalDivider()
+        Text("STORY SCRIPT & OFFLINE EDIT PLANNER", style = MaterialTheme.typography.titleMedium)
+        Text("Paste your narration. This offline planner matches meaningful words in clip filenames to your script and suggests an order. It does not analyse video pixels or recognise speech.")
+        OutlinedTextField(
+            value = storyScript,
+            onValueChange = { storyScript = it; planReady = false },
+            label = { Text("Hindi / Hinglish / English narration") },
+            placeholder = { Text("Paste your complete reel script here…") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 4
+        )
+        Button(
+            enabled = storyScript.isNotBlank() && videos.isNotEmpty(),
+            onClick = {
+                val ranked = rankClipsForScript(videos, storyScript)
+                if (ranked.any { it.second > 0 }) {
+                    val ordered = ranked.sortedWith(compareByDescending<Pair<ClipFile, Int>> { it.second }.thenBy { videos.indexOf(it.first) }).map { it.first }
+                    onApplySuggestedOrder(ordered)
+                    planScores = ranked.associate { it.first.uri.toString() to it.second }
+                    planReady = true
+                    status = "Offline filename-based edit plan created. Review the clip order before exporting."
+                } else {
+                    planReady = false
+                    status = "No filename matches found. Rename clips descriptively or arrange them manually."
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Create offline edit plan") }
+        if (planReady) {
+            videos.forEach { item ->
+                Text("${item.name}: ${planScores[item.uri.toString()] ?: 0} keyword matches", style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton(onClick = {
+                val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+                directory.mkdirs()
+                val edl = File(directory, "FactFlow_EditPlan_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.json")
+                val ranked = rankClipsForScript(videos, storyScript)
+                val json = JSONObject().put("script", storyScript).put("createdAt", System.currentTimeMillis())
+                    .put("method", "offline_filename_keyword_matching")
+                    .put("clips", JSONArray().apply {
+                        ranked.forEachIndexed { index, pair ->
+                            put(JSONObject().put("order", index + 1).put("name", pair.first.name)
+                                .put("uri", pair.first.uri.toString()).put("durationMs", pair.first.duration)
+                                .put("filenameKeywordScore", pair.second))
+                        }
+                    })
+                runCatching { edl.writeText(json.toString(2), Charsets.UTF_8) }
+                    .onSuccess { status = "Edit plan exported: ${edl.name}"; shareFile(context, edl, "application/json", "Share edit plan") }
+                    .onFailure { status = "Plan export failed: ${it.message}" }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Export edit plan (.json)") }
+        }
+
         HorizontalDivider()
         Text("SUBTITLE EDITOR", style = MaterialTheme.typography.titleMedium)
         Text("Create and time Hindi, Hinglish or English subtitle cues. This exports an editable .srt file; subtitles are not yet burned into the video.")
@@ -371,6 +432,21 @@ private fun Workspace(
         Text(status, color = MaterialTheme.colorScheme.secondary)
         Text("AI Auto Edit, Hindi speech recognition, automatic story matching, multi-clip assembly, animated/burned-in captions, B-roll generation, audio mixing and automatic quality repair are still pending.", style = MaterialTheme.typography.bodySmall)
         Text("Preview 0.4.0 • Project recovery, subtitles and sequential multi-clip export", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+
+private fun rankClipsForScript(clips: List<ClipFile>, script: String): List<Pair<ClipFile, Int>> {
+    val stopWords = setOf("और", "है", "हैं", "था", "थी", "थे", "को", "का", "की", "के", "से", "में", "पर", "एक", "यह", "वह", "तो", "भी", "कि", "इस", "उस", "the", "and", "for", "with", "that", "this", "was", "were", "are", "you", "your", "from", "into", "then", "when", "what", "how")
+    fun tokens(value: String): Set<String> = Regex("[\\p{L}\\p{N}]{3,}")
+        .findAll(value.lowercase(Locale.ROOT))
+        .map { it.value }
+        .filterNot { it in stopWords }
+        .toSet()
+    val scriptWords = tokens(script)
+    return clips.map { clip ->
+        val clipWords = tokens(clip.name.substringBeforeLast('.').replace('_', ' ').replace('-', ' '))
+        clip to clipWords.intersect(scriptWords).size
     }
 }
 

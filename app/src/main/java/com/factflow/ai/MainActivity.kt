@@ -111,7 +111,7 @@ class MainActivity:ComponentActivity(){
   files.forEach{f->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
    Column(Modifier.weight(1f)){Text(f.name);Text("${f.mime} • ${if(f.duration>0)time(f.duration) else "Image / unknown"}",style=MaterialTheme.typography.labelSmall)}
    if(f.mime.startsWith("video/"))TextButton(onClick={chosen=f.uri}){Text("Preview")}
-   TextButton(onClick={remove(f)}){Text("Remove")}
+   TextButton(onClick={ { remove(f) } }){Text("Remove")}
   }}
   HorizontalDivider()
   Text("AI AUTO EDIT",style=MaterialTheme.typography.titleMedium)

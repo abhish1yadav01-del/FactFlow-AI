@@ -51,3 +51,10 @@ See:
 - `docs/ARCHITECTURE.md` — proposed modular architecture and constraints
 - `docs/TEST_PLAN.md` — build and device validation checklist
 - `knowledge-base/` — editorial rules intended for the future editing engines
+
+
+## Version 0.3.0 milestone
+- Project media references and subtitle drafts are saved locally and restored on next launch.
+- Create, edit, time, delete, and export Hindi/Hinglish/English subtitle cues as UTF-8 SubRip (.srt).
+- Subtitle export is a separate file; it is not yet burned into the MP4.
+- Automatic speech recognition, AI story editing, multi-clip composition, audio mixing, and automated quality repair remain future milestones.

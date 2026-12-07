@@ -126,7 +126,13 @@ class MainActivity : ComponentActivity() {
                             val to = (from + delta).coerceIn(0, files.lastIndex)
                             if (from >= 0 && to != from) files = files.toMutableList().apply { add(to, removeAt(from)) }
                         },
-                        updateSubtitles = { subtitles = it }
+                        updateSubtitles = { subtitles = it },
+                        onApplySuggestedOrder = { ordered ->
+                            val current = files.toMutableList()
+                            val positions = current.indices.filter { current[it].mime.startsWith("video/") }
+                            positions.forEachIndexed { index, position -> current[position] = ordered[index] }
+                            files = current
+                        }
                     )
                 }
             }

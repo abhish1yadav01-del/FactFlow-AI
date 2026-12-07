@@ -50,3 +50,10 @@ GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispat
 - Android compile SDK 35, min SDK 26
 
 See `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md`, `docs/TEST_PLAN.md` and `knowledge-base/`.
+
+
+## 0.6.0 preview update
+- Added a persistent narration/script field for Hindi, Hinglish and English.
+- Added an offline filename-keyword planner that scores imported video filenames against the pasted narration and suggests a clip order.
+- Added JSON edit-decision-list export with script, clip URI, duration, order and keyword score.
+- Important limitation: this planner matches filenames only. It does not inspect video frames, transcribe imported audio, or understand semantic scene content.

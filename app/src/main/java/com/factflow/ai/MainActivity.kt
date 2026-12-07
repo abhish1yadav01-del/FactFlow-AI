@@ -24,6 +24,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -146,6 +148,7 @@ private fun Workspace(
     var end by remember(clip?.uri, duration) { mutableFloatStateOf(duration.toFloat()) }
     var status by remember { mutableStateOf("Import media to begin. Your project is saved on this device.") }
     var busy by remember { mutableStateOf(false) }
+    var sequenceBusy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<File?>(null) }
 
     LaunchedEffect(files, subtitles) {
@@ -212,6 +215,52 @@ private fun Workspace(
             ) { Text(if (busy) "Rendering…" else "Export trimmed MP4") }
         } else {
             Text("Import a video to preview and trim it.")
+        }
+
+        if (videos.size >= 2) {
+            Button(
+                enabled = !busy && !sequenceBusy && videos.all { it.duration > 500L },
+                onClick = {
+                    val ordered = videos
+                    val totalMs = ordered.sumOf { it.duration }
+                    val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+                    directory.mkdirs()
+                    val output = File(directory, "FactFlow_Sequence_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
+                    val freeBytes = directory.usableSpace
+                    val estimatedBytes = (ordered.sumOf { it.duration } * 180L).coerceAtLeast(8_000_000L)
+                    if (freeBytes < estimatedBytes / 3L) {
+                        status = "Not enough free storage for a safe export. Free space and try again."
+                    } else {
+                        sequenceBusy = true
+                        status = "Preparing ${ordered.size} clips in import order (${time(totalMs)} total)…"
+                        val edited = ordered.map { source ->
+                            val item = MediaItem.Builder().setUri(source.uri).build()
+                            EditedMediaItem.Builder(item).build()
+                        }
+                        runCatching {
+                            val sequence = EditedMediaItemSequence.Builder(edited).build()
+                            val composition = Composition.Builder(sequence).build()
+                            val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
+                                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                    sequenceBusy = false
+                                    result = output
+                                    status = "Multi-clip export complete: ${output.name}"
+                                }
+                                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                                    sequenceBusy = false
+                                    status = "Multi-clip export failed: ${exportException.message ?: "Unsupported media or encoding error"}"
+                                }
+                            }).build()
+                            transformer.start(composition, output.absolutePath)
+                        }.onFailure {
+                            sequenceBusy = false
+                            status = "Could not assemble clips: ${it.message ?: "Unknown error"}"
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (sequenceBusy) "Assembling clips…" else "Assemble all videos in import order") }
+            Text("This creates one MP4 from all imported videos in their current order. It does not yet analyse narration or choose story order automatically.", style = MaterialTheme.typography.bodySmall)
         }
 
         result?.let { output ->
@@ -307,7 +356,7 @@ private fun Workspace(
 
         Text(status, color = MaterialTheme.colorScheme.secondary)
         Text("AI Auto Edit, Hindi speech recognition, automatic story matching, multi-clip assembly, animated/burned-in captions, B-roll generation, audio mixing and automatic quality repair are still pending.", style = MaterialTheme.typography.bodySmall)
-        Text("Preview 0.3.0 • Projects and subtitle drafts save locally", style = MaterialTheme.typography.labelSmall)
+        Text("Preview 0.4.0 • Project recovery, subtitles and sequential multi-clip export", style = MaterialTheme.typography.labelSmall)
     }
 }
 

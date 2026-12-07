@@ -49,7 +49,7 @@ private const val PROJECT_KEY = "project_json"
 private fun loadProject(context: android.content.Context): Pair<List<ClipFile>, List<SubtitleCue>> {
     return runCatching {
         val raw = context.getSharedPreferences(PROJECT_PREFS, 0).getString(PROJECT_KEY, null)
-            ?: return@runCatching emptyList<ClipFile>() to emptyList()
+            ?: return@runCatching (emptyList<ClipFile>() to emptyList<SubtitleCue>())
         val root = JSONObject(raw)
         val media = mutableListOf<ClipFile>()
         val mediaArray = root.optJSONArray("media") ?: JSONArray()
@@ -65,7 +65,7 @@ private fun loadProject(context: android.content.Context): Pair<List<ClipFile>, 
             cues.add(SubtitleCue(item.optString("id", UUID.randomUUID().toString()), item.optLong("startMs", 0L), item.optLong("endMs", 2000L), item.optString("text", "")))
         }
         media to cues
-    }.getOrDefault(emptyList<ClipFile>() to emptyList())
+    }.getOrDefault(emptyList<ClipFile>() to emptyList<SubtitleCue>())
 }
 
 private fun saveProject(context: android.content.Context, media: List<ClipFile>, cues: List<SubtitleCue>) {

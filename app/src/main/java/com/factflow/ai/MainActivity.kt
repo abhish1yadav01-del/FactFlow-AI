@@ -465,8 +465,8 @@ private fun Workspace(
         }
 
         Text(status, color = MaterialTheme.colorScheme.secondary)
-        Text("AI Auto Edit, Hindi speech recognition, automatic story matching, multi-clip assembly, animated/burned-in captions, B-roll generation, audio mixing and automatic quality repair are still pending.", style = MaterialTheme.typography.bodySmall)
-        Text("Preview 0.4.0 • Project recovery, subtitles and sequential multi-clip export", style = MaterialTheme.typography.labelSmall)
+        Text("Not implemented yet: imported-audio transcription, true visual scene understanding, word-level auto captions, burned-in animated captions, audio mixing into exports, B-roll sourcing, and automatic quality repair.", style = MaterialTheme.typography.bodySmall)
+        Text("Preview 0.7.0 • Projects, trim/export, clip ordering, script keyword planner, audio preview and SRT export", style = MaterialTheme.typography.labelSmall)
     }
 }
 

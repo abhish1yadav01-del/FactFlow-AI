@@ -121,6 +121,11 @@ class MainActivity : ComponentActivity() {
                         subtitles = subtitles,
                         import = { picker.launch(arrayOf("video/*", "audio/*", "image/*")) },
                         remove = { file -> files = files.filterNot { it.uri == file.uri } },
+                        move = { file, delta ->
+                            val from = files.indexOfFirst { it.uri == file.uri }
+                            val to = (from + delta).coerceIn(0, files.lastIndex)
+                            if (from >= 0 && to != from) files = files.toMutableList().apply { add(to, removeAt(from)) }
+                        },
                         updateSubtitles = { subtitles = it }
                     )
                 }
@@ -136,6 +141,7 @@ private fun Workspace(
     subtitles: List<SubtitleCue>,
     import: () -> Unit,
     remove: (ClipFile) -> Unit,
+    move: (ClipFile, Int) -> Unit,
     updateSubtitles: (List<SubtitleCue>) -> Unit
 ) {
     val context = LocalContext.current
@@ -343,13 +349,21 @@ private fun Workspace(
 
         HorizontalDivider()
         Text("MEDIA BIN", style = MaterialTheme.typography.titleMedium)
-        files.forEach { file ->
+        files.forEachIndexed { fileIndex, file ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(file.name)
                     Text("${file.mime} • ${if (file.duration > 0) time(file.duration) else "Image / unknown"}", style = MaterialTheme.typography.labelSmall)
                 }
-                if (file.mime.startsWith("video/")) TextButton(onClick = { chosen = file.uri }) { Text("Preview") }
+                if (file.mime.startsWith("video/")) {
+                    Column {
+                        TextButton(onClick = { chosen = file.uri }) { Text("Preview") }
+                        Row {
+                            TextButton(enabled = fileIndex > 0, onClick = { move(file, -1) }) { Text("↑") }
+                            TextButton(enabled = fileIndex < files.lastIndex, onClick = { move(file, 1) }) { Text("↓") }
+                        }
+                    }
+                }
                 TextButton(onClick = { remove(file) }) { Text("Remove") }
             }
         }

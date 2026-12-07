@@ -31,92 +31,306 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
-private data class ClipFile(val uri:Uri,val name:String,val mime:String,val duration:Long)
+private data class ClipFile(val uri: Uri, val name: String, val mime: String, val duration: Long)
+private data class SubtitleCue(val id: String, val startMs: Long, val endMs: Long, val text: String)
 
-@OptIn(UnstableApi::class)
-class MainActivity:ComponentActivity(){
- private var files by mutableStateOf<List<ClipFile>>(emptyList())
- private val picker=registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
-  uris.forEach{runCatching{contentResolver.takePersistableUriPermission(it,Intent.FLAG_GRANT_READ_URI_PERMISSION)}}
-  lifecycleScope.launch{
-   val added=withContext(Dispatchers.IO){uris.map{u->
-    val type=contentResolver.getType(u)?:"application/octet-stream"
-    val dur=if(type.startsWith("video/")||type.startsWith("audio/"))runCatching{
-     MediaMetadataRetriever().use{r->r.setDataSource(this@MainActivity,u);r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L}
-    }.getOrDefault(0L) else 0L
-    ClipFile(u,u.lastPathSegment?.substringAfterLast('/')?:"Media",type,dur)
-   }}
-   files=(files+added).distinctBy{it.uri}
-  }
- }
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{
-  MaterialTheme(colorScheme=darkColorScheme()){Surface(Modifier.fillMaxSize()){
-   Workspace(files,{picker.launch(arrayOf("video/*","audio/*","image/*"))},{f->files=files.filterNot{it.uri==f.uri}})
-  }}
- }}
+private const val PROJECT_PREFS = "factflow_project_v1"
+private const val PROJECT_KEY = "project_json"
+
+private fun loadProject(context: android.content.Context): Pair<List<ClipFile>, List<SubtitleCue>> {
+    return runCatching {
+        val raw = context.getSharedPreferences(PROJECT_PREFS, 0).getString(PROJECT_KEY, null)
+            ?: return@runCatching emptyList<ClipFile>() to emptyList()
+        val root = JSONObject(raw)
+        val media = mutableListOf<ClipFile>()
+        val mediaArray = root.optJSONArray("media") ?: JSONArray()
+        for (i in 0 until mediaArray.length()) {
+            val item = mediaArray.optJSONObject(i) ?: continue
+            val uri = runCatching { Uri.parse(item.getString("uri")) }.getOrNull() ?: continue
+            media.add(ClipFile(uri, item.optString("name", "Media"), item.optString("mime", "application/octet-stream"), item.optLong("duration", 0L)))
+        }
+        val cues = mutableListOf<SubtitleCue>()
+        val cueArray = root.optJSONArray("subtitles") ?: JSONArray()
+        for (i in 0 until cueArray.length()) {
+            val item = cueArray.optJSONObject(i) ?: continue
+            cues.add(SubtitleCue(item.optString("id", UUID.randomUUID().toString()), item.optLong("startMs", 0L), item.optLong("endMs", 2000L), item.optString("text", "")))
+        }
+        media to cues
+    }.getOrDefault(emptyList<ClipFile>() to emptyList())
+}
+
+private fun saveProject(context: android.content.Context, media: List<ClipFile>, cues: List<SubtitleCue>) {
+    val root = JSONObject()
+    val mediaArray = JSONArray()
+    media.forEach { clip ->
+        mediaArray.put(JSONObject().put("uri", clip.uri.toString()).put("name", clip.name).put("mime", clip.mime).put("duration", clip.duration))
+    }
+    val cueArray = JSONArray()
+    cues.forEach { cue ->
+        cueArray.put(JSONObject().put("id", cue.id).put("startMs", cue.startMs).put("endMs", cue.endMs).put("text", cue.text))
+    }
+    root.put("media", mediaArray).put("subtitles", cueArray).put("savedAt", System.currentTimeMillis())
+    context.getSharedPreferences(PROJECT_PREFS, 0).edit().putString(PROJECT_KEY, root.toString()).apply()
 }
 
 @OptIn(UnstableApi::class)
-@Composable private fun Workspace(files:List<ClipFile>,import:()->Unit,remove:(ClipFile)->Unit){
- val ctx= LocalContext.current
- val videos=files.filter{it.mime.startsWith("video/")}
- var chosen by remember{mutableStateOf<Uri?>(null)}
- LaunchedEffect(videos){if(chosen==null)chosen=videos.firstOrNull()?.uri}
- val clip=videos.firstOrNull{it.uri==chosen}?:videos.firstOrNull()
- val duration=clip?.duration?:0L
- var start by remember(clip?.uri){mutableFloatStateOf(0f)}
- var end by remember(clip?.uri,duration){mutableFloatStateOf(duration.toFloat())}
- var status by remember{mutableStateOf("Import a video to begin.")}
- var busy by remember{mutableStateOf(false)}
- var result by remember{mutableStateOf<File?>(null)}
- val player=remember(clip?.uri){clip?.let{ExoPlayer.Builder(ctx).build().apply{setMediaItem(MediaItem.fromUri(it.uri));prepare()}}}
- DisposableEffect(player){onDispose{player?.release()}}
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Text("FACTFLOW AI",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-  Text("Your story. Your edit.",style=MaterialTheme.typography.headlineMedium)
-  Text("Local-first editing workspace. Media stays on your device unless you share an export.")
-  Button(onClick=import,modifier=Modifier.fillMaxWidth()){Text("Import videos, audio & images")}
-  Text("${files.size} imported • ${videos.size} videos")
-  if(clip!=null&&player!=null){
-   AndroidView(factory={PlayerView(it).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxWidth().height(210.dp))
-   Text(clip.name)
-   Text("Trim start: ${time(start.toLong())}")
-   Slider(value=start.coerceIn(0f,(duration-500).coerceAtLeast(1).toFloat()),onValueChange={start=it;player.seekTo(it.toLong())},valueRange=0f..(duration-500).coerceAtLeast(1).toFloat())
-   Text("Trim end: ${time(end.toLong())}")
-   Slider(value=end.coerceIn((start+500).coerceAtMost(duration.toFloat()),duration.toFloat().coerceAtLeast(1f)),onValueChange={end=it},valueRange=1f..duration.toFloat().coerceAtLeast(1f))
-   Button(enabled=!busy&&duration>1000&&end>start,onClick={
-    val dir=ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES)?:ctx.cacheDir;dir.mkdirs()
-    val out=File(dir,"FactFlow_${SimpleDateFormat("yyyyMMdd_HHmmss",Locale.US).format(Date())}.mp4")
-    busy=true;status="Rendering trimmed MP4…"
-    val item=MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(start.toLong()).setEndPositionMs(end.toLong()).build()).build()
-    val tx=Transformer.Builder(ctx).addListener(object:Transformer.Listener{
-     override fun onCompleted(composition:androidx.media3.transformer.Composition,exportResult:ExportResult){busy=false;result=out;status="Export complete: ${out.name}"}
-     override fun onError(composition:androidx.media3.transformer.Composition,exportResult:ExportResult,exportException:ExportException){busy=false;status="Export failed: ${exportException.message?: "Unknown error"}"}
-    }).build()
-    runCatching{tx.start(EditedMediaItem.Builder(item).build(),out.absolutePath)}.onFailure{busy=false;status="Export could not start: ${it.message}"}
-   },modifier=Modifier.fillMaxWidth()){Text(if(busy)"Rendering…" else "Export trimmed MP4")}
-  }else Text("Import a video to preview and trim it.")
-  result?.let{f->OutlinedButton(onClick={
-   val u=FileProvider.getUriForFile(ctx,"${ctx.packageName}.fileprovider",f)
-   val i=Intent(Intent.ACTION_SEND).apply{type="video/mp4";putExtra(Intent.EXTRA_STREAM,u);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
-   ctx.startActivity(Intent.createChooser(i,"Share video"))
-  },modifier=Modifier.fillMaxWidth()){Text("Share exported video")}}
-  Text(status,color=MaterialTheme.colorScheme.secondary)
-  HorizontalDivider()
-  Text("MEDIA BIN",style=MaterialTheme.typography.titleMedium)
-  files.forEach{f->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-   Column(Modifier.weight(1f)){Text(f.name);Text("${f.mime} • ${if(f.duration>0)time(f.duration) else "Image / unknown"}",style=MaterialTheme.typography.labelSmall)}
-   if(f.mime.startsWith("video/"))TextButton(onClick={chosen=f.uri}){Text("Preview")}
-   TextButton(onClick={remove(f)}){Text("Remove")}
-  }}
-  HorizontalDivider()
-  Text("AI AUTO EDIT",style=MaterialTheme.typography.titleMedium)
-  Text("Not yet implemented: Hindi speech transcription, story analysis, automatic multi-clip assembly, B-roll matching, animated subtitles, music mixing and automated quality repair. This preview currently supports import, video preview, trim and MP4 export.")
-  Text("Preview 0.2.0",style=MaterialTheme.typography.labelSmall)
- }
+class MainActivity : ComponentActivity() {
+    private var files by mutableStateOf<List<ClipFile>>(emptyList())
+    private var subtitles by mutableStateOf<List<SubtitleCue>>(emptyList())
+
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        uris.forEach { uri ->
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        lifecycleScope.launch {
+            val added = withContext(Dispatchers.IO) {
+                uris.map { uri ->
+                    val type = contentResolver.getType(uri) ?: "application/octet-stream"
+                    val duration = if (type.startsWith("video/") || type.startsWith("audio/")) runCatching {
+                        MediaMetadataRetriever().use { retriever ->
+                            retriever.setDataSource(this@MainActivity, uri)
+                            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                        }
+                    }.getOrDefault(0L) else 0L
+                    ClipFile(uri, uri.lastPathSegment?.substringAfterLast('/') ?: "Media", type, duration)
+                }
+            }
+            files = (files + added).distinctBy { it.uri }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val restored = loadProject(this)
+        files = restored.first
+        subtitles = restored.second
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(Modifier.fillMaxSize()) {
+                    Workspace(
+                        files = files,
+                        subtitles = subtitles,
+                        import = { picker.launch(arrayOf("video/*", "audio/*", "image/*")) },
+                        remove = { file -> files = files.filterNot { it.uri == file.uri } },
+                        updateSubtitles = { subtitles = it }
+                    )
+                }
+            }
+        }
+    }
 }
-private fun time(ms:Long):String{val s=(ms/1000).coerceAtLeast(0);return String.format(Locale.US,"%02d:%02d",s/60,s%60)}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun Workspace(
+    files: List<ClipFile>,
+    subtitles: List<SubtitleCue>,
+    import: () -> Unit,
+    remove: (ClipFile) -> Unit,
+    updateSubtitles: (List<SubtitleCue>) -> Unit
+) {
+    val context = LocalContext.current
+    val videos = files.filter { it.mime.startsWith("video/") }
+    var chosen by remember { mutableStateOf<Uri?>(null) }
+    LaunchedEffect(videos) { if (chosen == null || videos.none { it.uri == chosen }) chosen = videos.firstOrNull()?.uri }
+    val clip = videos.firstOrNull { it.uri == chosen } ?: videos.firstOrNull()
+    val duration = clip?.duration ?: 0L
+    var start by remember(clip?.uri) { mutableFloatStateOf(0f) }
+    var end by remember(clip?.uri, duration) { mutableFloatStateOf(duration.toFloat()) }
+    var status by remember { mutableStateOf("Import media to begin. Your project is saved on this device.") }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<File?>(null) }
+
+    LaunchedEffect(files, subtitles) {
+        withContext(Dispatchers.IO) { saveProject(context, files, subtitles) }
+    }
+
+    val player = remember(clip?.uri) {
+        clip?.let { ExoPlayer.Builder(context).build().apply { setMediaItem(MediaItem.fromUri(it.uri)); prepare() } }
+    }
+    DisposableEffect(player) { onDispose { player?.release() } }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("FACTFLOW AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text("Your story. Your edit.", style = MaterialTheme.typography.headlineMedium)
+        Text("Local-first workspace. Project media references and subtitle drafts are saved on this device.")
+        Button(onClick = import, modifier = Modifier.fillMaxWidth()) { Text("Import videos, audio & images") }
+        Text("${files.size} imported • ${videos.size} videos • ${subtitles.size} subtitle cues")
+
+        if (clip != null && player != null) {
+            AndroidView(
+                factory = { PlayerView(it).apply { this.player = player; useController = true } },
+                update = { it.player = player },
+                modifier = Modifier.fillMaxWidth().height(210.dp)
+            )
+            Text(clip.name, style = MaterialTheme.typography.titleMedium)
+            Text("Trim start: ${time(start.toLong())}")
+            Slider(
+                value = start.coerceIn(0f, (duration - 500).coerceAtLeast(1).toFloat()),
+                onValueChange = { start = it; player.seekTo(it.toLong()) },
+                valueRange = 0f..(duration - 500).coerceAtLeast(1).toFloat()
+            )
+            Text("Trim end: ${time(end.toLong())}")
+            Slider(
+                value = end.coerceIn((start + 500).coerceAtMost(duration.toFloat()), duration.toFloat().coerceAtLeast(1f)),
+                onValueChange = { end = it },
+                valueRange = 1f..duration.toFloat().coerceAtLeast(1f)
+            )
+            Button(
+                enabled = !busy && duration > 1000 && end > start,
+                onClick = {
+                    val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+                    directory.mkdirs()
+                    val output = File(directory, "FactFlow_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
+                    busy = true
+                    status = "Rendering trimmed MP4…"
+                    val item = MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder().setStartPositionMs(start.toLong()).setEndPositionMs(end.toLong()).build()
+                    ).build()
+                    val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
+                            busy = false; result = output; status = "Export complete: ${output.name}"
+                        }
+                        override fun onError(composition: androidx.media3.transformer.Composition, exportResult: ExportResult, exportException: ExportException) {
+                            busy = false; status = "Export failed: ${exportException.message ?: "Unknown error"}"
+                        }
+                    }).build()
+                    runCatching { transformer.start(EditedMediaItem.Builder(item).build(), output.absolutePath) }
+                        .onFailure { busy = false; status = "Export could not start: ${it.message}" }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (busy) "Rendering…" else "Export trimmed MP4") }
+        } else {
+            Text("Import a video to preview and trim it.")
+        }
+
+        result?.let { output ->
+            OutlinedButton(onClick = {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", output)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "video/mp4"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, "Share video"))
+            }, modifier = Modifier.fillMaxWidth()) { Text("Share exported video") }
+        }
+
+        HorizontalDivider()
+        Text("SUBTITLE EDITOR", style = MaterialTheme.typography.titleMedium)
+        Text("Create and time Hindi, Hinglish or English subtitle cues. This exports an editable .srt file; subtitles are not yet burned into the video.")
+        Button(
+            enabled = duration > 0,
+            onClick = {
+                val cueStart = start.toLong().coerceAtLeast(0L)
+                val cueEnd = (cueStart + 3000L).coerceAtMost(duration).coerceAtLeast(cueStart + 500L)
+                updateSubtitles(subtitles + SubtitleCue(UUID.randomUUID().toString(), cueStart, cueEnd, "अपना टेक्स्ट यहाँ लिखें"))
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Add subtitle at trim start") }
+
+        subtitles.forEachIndexed { index, cue ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Cue ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                    OutlinedTextField(
+                        value = cue.text,
+                        onValueChange = { value -> updateSubtitles(subtitles.map { if (it.id == cue.id) it.copy(text = value) else it }) },
+                        label = { Text("Subtitle text") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = (cue.startMs / 1000.0).toString(),
+                            onValueChange = { value ->
+                                val ms = (value.toDoubleOrNull()?.times(1000)?.toLong() ?: cue.startMs).coerceAtLeast(0L)
+                                updateSubtitles(subtitles.map { if (it.id == cue.id) it.copy(startMs = ms, endMs = maxOf(it.endMs, ms + 250L)) else it })
+                            },
+                            label = { Text("Start (seconds)") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = (cue.endMs / 1000.0).toString(),
+                            onValueChange = { value ->
+                                val ms = (value.toDoubleOrNull()?.times(1000)?.toLong() ?: cue.endMs).coerceAtLeast(cue.startMs + 250L)
+                                updateSubtitles(subtitles.map { if (it.id == cue.id) it.copy(endMs = ms) else it })
+                            },
+                            label = { Text("End (seconds)") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                    }
+                    TextButton(onClick = { updateSubtitles(subtitles.filterNot { it.id == cue.id }) }) { Text("Delete cue") }
+                }
+            }
+        }
+        Button(
+            enabled = subtitles.any { it.text.isNotBlank() },
+            onClick = {
+                val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+                directory.mkdirs()
+                val srt = File(directory, "FactFlow_Subtitles_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.srt")
+                val content = subtitles.filter { it.text.isNotBlank() }.sortedBy { it.startMs }.mapIndexed { index, cue ->
+                    "${index + 1}\n${srtTime(cue.startMs)} --> ${srtTime(cue.endMs)}\n${cue.text.trim()}\n"
+                }.joinToString("\n")
+                runCatching { srt.writeText(content, Charsets.UTF_8) }
+                    .onSuccess { status = "Subtitle file exported: ${srt.name}"; result = null; shareFile(context, srt, "application/x-subrip", "Share subtitles") }
+                    .onFailure { status = "Subtitle export failed: ${it.message}" }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Export subtitles (.srt)") }
+
+        HorizontalDivider()
+        Text("MEDIA BIN", style = MaterialTheme.typography.titleMedium)
+        files.forEach { file ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text(file.name)
+                    Text("${file.mime} • ${if (file.duration > 0) time(file.duration) else "Image / unknown"}", style = MaterialTheme.typography.labelSmall)
+                }
+                if (file.mime.startsWith("video/")) TextButton(onClick = { chosen = file.uri }) { Text("Preview") }
+                TextButton(onClick = { remove(file) }) { Text("Remove") }
+            }
+        }
+
+        Text(status, color = MaterialTheme.colorScheme.secondary)
+        Text("AI Auto Edit, Hindi speech recognition, automatic story matching, multi-clip assembly, animated/burned-in captions, B-roll generation, audio mixing and automatic quality repair are still pending.", style = MaterialTheme.typography.bodySmall)
+        Text("Preview 0.3.0 • Projects and subtitle drafts save locally", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun shareFile(context: android.content.Context, file: File, mime: String, title: String) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, title))
+}
+
+private fun srtTime(ms: Long): String {
+    val safe = ms.coerceAtLeast(0L)
+    val hours = safe / 3_600_000L
+    val minutes = (safe % 3_600_000L) / 60_000L
+    val seconds = (safe % 60_000L) / 1000L
+    val millis = safe % 1000L
+    return String.format(Locale.US, "%02d:%02d:%02d,%03d", hours, minutes, seconds, millis)
+}
+
+private fun time(ms: Long): String {
+    val seconds = (ms / 1000).coerceAtLeast(0)
+    return String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+}

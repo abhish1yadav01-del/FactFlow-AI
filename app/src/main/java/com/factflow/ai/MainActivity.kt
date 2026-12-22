@@ -193,7 +193,7 @@ private fun Workspace(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("FACTFLOW AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text("ABHISHEK YADAV STUDIO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text("Your story. Your edit.", style = MaterialTheme.typography.headlineMedium)
         Text("Local-first workspace. Project media references and subtitle drafts are saved on this device.")
         Button(onClick = import, modifier = Modifier.fillMaxWidth()) { Text("Import videos, audio & images") }

@@ -376,6 +376,8 @@ private fun Workspace(
             Text("Preview only: imported audio is not yet mixed into the exported video.")
         }
 
+        ImageUnderstandingPanel(images = files.filter { it.mime.startsWith("image/") }.map { it.uri to it.name })
+
         HorizontalDivider()
         Text("STORY SCRIPT & OFFLINE EDIT PLANNER", style = MaterialTheme.typography.titleMedium)
         Text("Paste your narration. This offline planner matches meaningful words in clip filenames to your script and suggests an order. It does not analyse video pixels or recognise speech.")

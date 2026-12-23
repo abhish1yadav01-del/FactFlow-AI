@@ -2,7 +2,7 @@
 
 Android-first, local-first editing workspace for Hindi/Hinglish storytelling videos.
 
-## Current preview: 1.0.0
+## Current preview: 1.1.0
 
 ### Implemented in this preview
 - Import multiple video, audio and image files using Android's document picker.
@@ -14,14 +14,14 @@ Android-first, local-first editing workspace for Hindi/Hinglish storytelling vid
 - Offline filename-keyword planner for suggesting video clip order from a pasted narration.
 - On-device image labelling using the bundled Google ML Kit base model; imported still images can be analysed locally.
 - Offline visual-change inspection for video footage.
-- One-tap photo slideshow export: imported still images are kept in import order, their durations add up to the selected narration duration, and the narration is placed on a parallel audio track.
+- Offline story planner: splits a pasted narration script into sentence/beat segments, scores imported images using on-device ML Kit labels plus filenames, assigns suggested images, and allocates variable durations across the selected narration length.\n- Script-estimated caption cues: creates editable Hindi/Hinglish/English subtitle chunks with estimated timings and exports them as SRT. These timings are estimates from script length, not speech recognition.\n- One-tap photo reel export uses the generated story plan when available, otherwise falls back to import-order timing; narration is placed on a parallel audio sequence.
 
 ### Important limitations
 This is a useful automatic slideshow milestone, not yet a full AI editor.
 
-- The photo reel currently uses import order and even timing. It does not semantically match each image to each narration sentence.
-- No automatic transcription of imported audio or word-level Hindi/Hinglish timestamps.
-- Subtitle cues remain manually editable and export as a separate SRT; they are not burned into the video.
+- Image-to-sentence matching is lexical: it compares sentence words with broad ML Kit labels and filenames. It is a heuristic, not full visual/story understanding; low-confidence matches fall back to unused images in import order.
+- No automatic transcription of imported audio or true word-level Hindi/Hinglish timestamps. Caption timing is estimated from pasted script length and must be reviewed.
+- Subtitle cues are editable and export as a separate SRT; they are not burned into the video.
 - No animated camera keyframes, transitions, motion graphics, automatic B-roll, or background music ducking.
 - Image labels are broad visual categories, not full story/action understanding.
 - No complete quality repair or resumable render pipeline.

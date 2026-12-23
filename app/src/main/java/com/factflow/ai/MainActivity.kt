@@ -223,7 +223,7 @@ private fun Workspace(
                 onClick = {
                     val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                     directory.mkdirs()
-                    val output = File(directory, "FactFlow_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
+                    val output = File(directory, "AbhishekYadavStudio_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
                     busy = true
                     status = "Rendering trimmed MP4…"
                     val item = MediaItem.Builder().setUri(clip.uri).setClippingConfiguration(
@@ -302,7 +302,7 @@ private fun Workspace(
                     val totalMs = ordered.sumOf { it.duration }
                     val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                     directory.mkdirs()
-                    val output = File(directory, "FactFlow_Sequence_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
+                    val output = File(directory, "AbhishekYadavStudio_Sequence_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
                     val freeBytes = directory.usableSpace
                     val estimatedBytes = (ordered.sumOf { it.duration } * 180L).coerceAtLeast(8_000_000L)
                     if (freeBytes < estimatedBytes / 3L) {
@@ -411,7 +411,7 @@ private fun Workspace(
             OutlinedButton(onClick = {
                 val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                 directory.mkdirs()
-                val edl = File(directory, "FactFlow_EditPlan_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.json")
+                val edl = File(directory, "AbhishekYadavStudio_EditPlan_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.json")
                 val ranked = rankClipsForScript(videos, storyScript).sortedWith(compareByDescending<Pair<ClipFile, Int>> { it.second }.thenBy { videos.indexOf(it.first) })
                 val json = JSONObject().put("script", storyScript).put("createdAt", System.currentTimeMillis())
                     .put("method", "offline_filename_keyword_matching")
@@ -483,7 +483,7 @@ private fun Workspace(
             onClick = {
                 val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
                 directory.mkdirs()
-                val srt = File(directory, "FactFlow_Subtitles_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.srt")
+                val srt = File(directory, "AbhishekYadavStudio_Subtitles_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.srt")
                 val content = subtitles.filter { it.text.isNotBlank() }.sortedBy { it.startMs }.mapIndexed { index, cue ->
                     "${index + 1}\n${srtTime(cue.startMs)} --> ${srtTime(cue.endMs)}\n${cue.text.trim()}\n"
                 }.joinToString("\n")

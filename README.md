@@ -2,7 +2,7 @@
 
 Android-first, local-first editing workspace for Hindi/Hinglish storytelling videos.
 
-## Current preview: 1.1.0
+## Current preview: 1.2.0
 
 ### Implemented in this preview
 - Import multiple video, audio and image files using Android's document picker.

@@ -66,7 +66,10 @@ object ImageUnderstanding {
 }
 
 @Composable
-fun ImageUnderstandingPanel(images: List<Pair<Uri, String>>) {
+fun ImageUnderstandingPanel(
+    images: List<Pair<Uri, String>>,
+    onLabelsReady: (Map<Uri, List<RecognizedImageLabel>>) -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var analyzing by remember { mutableStateOf(false) }
@@ -79,7 +82,7 @@ fun ImageUnderstandingPanel(images: List<Pair<Uri, String>>) {
     ) {
         Text("ON-DEVICE AI IMAGE UNDERSTANDING", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Identify likely subjects in imported story images using a bundled ML model. This is visual labelling, not yet narration matching.",
+            "Identify likely subjects in imported story images using a bundled ML model. Labels are broad categories, not full scene or story comprehension.",
             style = MaterialTheme.typography.bodySmall
         )
         Button(
@@ -89,17 +92,21 @@ fun ImageUnderstandingPanel(images: List<Pair<Uri, String>>) {
                 message = "Analysing ${images.size} image(s) on this device…"
                 scope.launch {
                     val results = mutableListOf<Pair<String, List<RecognizedImageLabel>>>()
+                    val byUri = mutableMapOf<Uri, List<RecognizedImageLabel>>()
                     var failures = 0
                     images.forEach { (uri, name) ->
                         try {
-                            results += name to ImageUnderstanding.analyze(context, uri)
+                            val labels = ImageUnderstanding.analyze(context, uri)
+                            results += name to labels
+                            byUri[uri] = labels
                         } catch (_: Exception) {
                             failures++
                         }
                     }
                     report = results
+                    onLabelsReady(byUri)
                     analyzing = false
-                    message = "Finished: ${results.size} analysed, ${failures} failed. Review labels before using them for a story edit."
+                    message = "Finished: ${results.size} analysed, ${failures} failed."
                 }
             },
             enabled = images.isNotEmpty() && !analyzing,

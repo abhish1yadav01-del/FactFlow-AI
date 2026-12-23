@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [ main ]
+    branches: [ main, one-tap-photo-reel ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if gradle --no-daemon --max-workers=2 assembleDebug; then
+            if gradle --no-daemon --max-workers=2 testDebugUnitTest assembleDebug; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then

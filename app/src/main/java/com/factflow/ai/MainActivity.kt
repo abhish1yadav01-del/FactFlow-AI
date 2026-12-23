@@ -29,6 +29,8 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.Effects
+import androidx.media3.effect.Presentation
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -153,6 +155,7 @@ private fun Workspace(
 ) {
     val context = LocalContext.current
     val videos = files.filter { it.mime.startsWith("video/") }
+    val stills = files.filter { it.mime.startsWith("image/") }
     var chosen by remember { mutableStateOf<Uri?>(null) }
     LaunchedEffect(videos) { if (chosen == null || videos.none { it.uri == chosen }) chosen = videos.firstOrNull()?.uri }
     val clip = videos.firstOrNull { it.uri == chosen } ?: videos.firstOrNull()
@@ -168,10 +171,13 @@ private fun Workspace(
     var status by remember { mutableStateOf("Import media to begin. Your project is saved on this device.") }
     var busy by remember { mutableStateOf(false) }
     var sequenceBusy by remember { mutableStateOf(false) }
+    var photoExportBusy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<File?>(null) }
     var storyScript by remember { mutableStateOf(context.getSharedPreferences(PROJECT_PREFS, 0).getString("story_script", "") ?: "") }
     var planScores by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var planReady by remember { mutableStateOf(false) }
+    var imageLabels by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    var storyPlan by remember { mutableStateOf<List<StorySceneAssignment>>(emptyList()) }
     var inspection by remember { mutableStateOf<MediaInspection?>(null) }
     var inspectionBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -376,7 +382,114 @@ private fun Workspace(
             Text("Preview only: imported audio is not yet mixed into the exported video.")
         }
 
-        ImageUnderstandingPanel(images = files.filter { it.mime.startsWith("image/") }.map { it.uri to it.name })
+        ImageUnderstandingPanel(
+            images = stills.map { it.uri to it.name },
+            onLabelsReady = { labels ->
+                imageLabels = labels.mapKeys { it.key.toString() }.mapValues { entry -> entry.value.map { it.text } }
+                storyPlan = emptyList()
+            }
+        )
+
+        HorizontalDivider()
+        Text("ONE-TAP PHOTO REEL", style = MaterialTheme.typography.titleMedium)
+        Text("Build a slideshow from your imported still images and place your selected voiceover underneath. Photos stay in the order you imported them; each photo is timed to share the narration duration. This is a reliable first automatic sync, not AI scene-by-scene matching.")
+        Button(
+            enabled = storyScript.isNotBlank() && stills.isNotEmpty() && audioClip != null && audioClip.duration > 0L,
+            onClick = {
+                val narrationDuration = audioClip?.duration ?: 0L
+                val assets = stills.map { image ->
+                    StoryImageAsset(image.uri.toString(), image.name, imageLabels[image.uri.toString()].orEmpty())
+                }
+                storyPlan = StoryAutoPlanner.build(storyScript, assets, narrationDuration)
+                val generatedCues = StoryAutoPlanner.estimateCaptions(storyScript, narrationDuration).map { cue ->
+                    SubtitleCue(UUID.randomUUID().toString(), cue.startMs, cue.endMs, cue.text)
+                }
+                if (storyPlan.isNotEmpty()) {
+                    updateSubtitles(generatedCues)
+                    planReady = true
+                    status = "Story timeline created: ${storyPlan.size} scenes. Image relevance uses offline labels/name matching; caption timing is estimated from script length, not speech recognition."
+                } else {
+                    status = "Could not build a timeline. Add a narration script and valid images."
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Build story timeline + estimated captions") }
+        Text("First analyse images above, then paste the exact narration script here. This offline planner matches sentence keywords to image labels and assigns variable scene durations. It does not listen to or transcribe the audio.", style = MaterialTheme.typography.bodySmall)
+        storyPlan.forEachIndexed { index, scene ->
+            Text("${index + 1}. ${scene.imageName} • ${time(scene.durationMs)} • relevance ${scene.relevanceScore}${if (scene.usedVisualLabels) " (labels)" else " (fallback)"}", style = MaterialTheme.typography.bodySmall)
+        }
+        Button(
+            enabled = stills.isNotEmpty() && audioClip != null && audioClip.duration > 0L && !photoExportBusy,
+            onClick = {
+                val narration = audioClip
+                if (narration == null || narration.duration <= 0L || stills.isEmpty()) {
+                    status = "Import one narration audio file and at least one image first."
+                } else {
+                    val totalMs = narration.duration
+                    val baseMs = totalMs / stills.size
+                    val remainderMs = totalMs % stills.size
+                    val minimumSceneMs = if (storyPlan.isNotEmpty()) totalMs / storyPlan.size else baseMs
+                    if (minimumSceneMs < 500L) {
+                        status = "There are too many images for this short narration. Use fewer images or a longer voiceover."
+                    } else {
+                        val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+                        directory.mkdirs()
+                        val output = File(directory, "AbhishekYadavStudio_AutoReel_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
+                        val estimatedBytes = (totalMs * 180L).coerceAtLeast(8_000_000L)
+                        if (directory.usableSpace < estimatedBytes / 3L) {
+                            status = "Not enough free storage for a safe export. Free space and try again."
+                        } else {
+                            photoExportBusy = true
+                            status = "Preparing ${stills.size} images for ${time(totalMs)} of narration…"
+                            runCatching {
+                                val planned = storyPlan.takeIf { it.isNotEmpty() && it.sumOf { scene -> scene.durationMs } == totalMs }
+                                val imageItems = if (planned != null) {
+                                    planned.map { scene ->
+                                        val mediaItem = MediaItem.Builder()
+                                            .setUri(Uri.parse(scene.imageUri))
+                                            .setImageDurationMs(scene.durationMs)
+                                            .build()
+                                        EditedMediaItem.Builder(mediaItem).setFrameRate(30).setEffects(Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(720, 1280, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)))).build()
+                                    }
+                                } else {
+                                    stills.mapIndexed { index, image ->
+                                        val imageDuration = baseMs + if (index < remainderMs) 1L else 0L
+                                        val mediaItem = MediaItem.Builder()
+                                            .setUri(image.uri)
+                                            .setImageDurationMs(imageDuration)
+                                            .build()
+                                        EditedMediaItem.Builder(mediaItem).setFrameRate(30).setEffects(Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(720, 1280, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)))).build()
+                                    }
+                                }
+                                val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(narration.uri))
+                                    .setDurationUs(totalMs * 1000L)
+                                    .build()
+                                val imageSequence = EditedMediaItemSequence.Builder(imageItems).build()
+                                val voiceSequence = EditedMediaItemSequence.Builder(listOf(voiceItem)).build()
+                                val composition = Composition.Builder(imageSequence, voiceSequence).build()
+                                val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
+                                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                        photoExportBusy = false
+                                        result = output
+                                        status = "Auto photo reel exported with narration: ${output.name}"
+                                    }
+                                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                                        photoExportBusy = false
+                                        status = "Auto reel export failed: ${exportException.message ?: "Unsupported image/audio format"}"
+                                    }
+                                }).build()
+                                transformer.start(composition, output.absolutePath)
+                            }.onFailure {
+                                photoExportBusy = false
+                                status = "Could not start auto reel export: ${it.message ?: "Unknown error"}"
+                            }
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (photoExportBusy) "Creating your photo reel…" else "Auto-sync images + narration and export MP4") }
+        Text("Auto mode: sentence-to-image suggestions from on-device image labels + narration script, variable scene timing, and estimated script captions. Captions remain editable SRT cues; they are not yet burned into the MP4. No waveform-based speech alignment is performed.", style = MaterialTheme.typography.bodySmall)
 
         HorizontalDivider()
         Text("STORY SCRIPT & OFFLINE EDIT PLANNER", style = MaterialTheme.typography.titleMedium)
@@ -518,8 +631,8 @@ private fun Workspace(
         }
 
         Text(status, color = MaterialTheme.colorScheme.secondary)
-        Text("Not implemented yet: imported-audio transcription, true visual scene understanding, word-level auto captions, burned-in animated captions, audio mixing into exports, B-roll sourcing, and automatic quality repair.", style = MaterialTheme.typography.bodySmall)
-        Text("Preview 0.9.0 • Projects, trim/export, offline image labelling, clip planner, audio preview and SRT export", style = MaterialTheme.typography.labelSmall)
+        Text("Still not implemented: automatic audio transcription/forced alignment, full vision-language story understanding, animated camera moves/transitions, burned-in captions, music ducking/SFX, licensed B-roll retrieval, and automatic defect repair. Script timing is an estimate, not a substitute for speech recognition.", style = MaterialTheme.typography.bodySmall)
+        Text("Preview 1.3.0 • Vertical 9:16 export + offline sentence/image planner, estimated caption cues, photo reel export, image labels, trim/export and SRT tools", style = MaterialTheme.typography.labelSmall)
     }
 }
 

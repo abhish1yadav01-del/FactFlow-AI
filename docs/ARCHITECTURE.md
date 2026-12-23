@@ -2,6 +2,9 @@
 
 ## Implemented today
 
+- Offline story segmentation and heuristic sentence-to-image assignment using on-device ML Kit image labels and filename tokens. Scene durations are allocated proportionally to narration-script word counts and total audio duration.
+- Script-derived subtitle chunks with estimated (not waveform-aligned) timestamps.
+
 The current Android application is a single-activity Compose preview. It uses:
 - Android Storage Access Framework for selecting media and retaining read access.
 - MediaMetadataRetriever for basic duration metadata.

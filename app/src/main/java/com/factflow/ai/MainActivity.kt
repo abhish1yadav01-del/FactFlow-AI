@@ -376,6 +376,8 @@ private fun Workspace(
             Text("Preview only: imported audio is not yet mixed into the exported video.")
         }
 
+        ImageUnderstandingPanel(images = files.filter { it.mime.startsWith("image/") }.map { it.uri to it.name })
+
         HorizontalDivider()
         Text("STORY SCRIPT & OFFLINE EDIT PLANNER", style = MaterialTheme.typography.titleMedium)
         Text("Paste your narration. This offline planner matches meaningful words in clip filenames to your script and suggests an order. It does not analyse video pixels or recognise speech.")
@@ -517,7 +519,7 @@ private fun Workspace(
 
         Text(status, color = MaterialTheme.colorScheme.secondary)
         Text("Not implemented yet: imported-audio transcription, true visual scene understanding, word-level auto captions, burned-in animated captions, audio mixing into exports, B-roll sourcing, and automatic quality repair.", style = MaterialTheme.typography.bodySmall)
-        Text("Preview 0.7.0 • Projects, trim/export, clip ordering, script keyword planner, audio preview and SRT export", style = MaterialTheme.typography.labelSmall)
+        Text("Preview 0.9.0 • Projects, trim/export, offline image labelling, clip planner, audio preview and SRT export", style = MaterialTheme.typography.labelSmall)
     }
 }
 

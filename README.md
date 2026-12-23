@@ -2,9 +2,9 @@
 
 Android-first, local-first editing workspace for Hindi/Hinglish storytelling videos.
 
-## Current preview: 0.9.0
+## Current preview: 1.0.0
 
-### Implemented
+### Implemented in this preview
 - Import multiple video, audio and image files using Android's document picker.
 - Retain media read access and save project references locally.
 - Preview imported videos and audio.
@@ -12,28 +12,25 @@ Android-first, local-first editing workspace for Hindi/Hinglish storytelling vid
 - Assemble multiple video clips in their current import order.
 - Create, edit, retime and export subtitle cues as UTF-8 SRT.
 - Offline filename-keyword planner for suggesting video clip order from a pasted narration.
-- On-device image labelling using the bundled Google ML Kit base model; imported still images can be analysed locally and likely labels with confidence scores are shown.
+- On-device image labelling using the bundled Google ML Kit base model; imported still images can be analysed locally.
 - Offline visual-change inspection for video footage.
+- One-tap photo slideshow export: imported still images are kept in import order, their durations add up to the selected narration duration, and the narration is placed on a parallel audio track.
 
 ### Important limitations
-This is an incremental preview, not yet the complete one-tap AI editor.
+This is a useful automatic slideshow milestone, not yet a full AI editor.
 
-- No speech-to-text engine is integrated; narration is not yet transcribed from imported audio.
-- No word-level speech timestamps or automatic Hindi/Hinglish captions.
-- Image labels are broad visual categories. They do not yet understand story context or match images to narration segments.
-- The offline filename planner matches names, not visual meaning.
-- Still images are not yet automatically placed into a narration-timed video timeline.
-- Subtitle cues are exported separately and are not burned into video.
-- No automatic transitions, motion graphics, animated captions, B-roll sourcing, or audio mixing/ducking.
+- The photo reel currently uses import order and even timing. It does not semantically match each image to each narration sentence.
+- No automatic transcription of imported audio or word-level Hindi/Hinglish timestamps.
+- Subtitle cues remain manually editable and export as a separate SRT; they are not burned into the video.
+- No animated camera keyframes, transitions, motion graphics, automatic B-roll, or background music ducking.
+- Image labels are broad visual categories, not full story/action understanding.
 - No complete quality repair or resumable render pipeline.
-- No guarantee of unlimited free cloud AI. Core editing should remain local-first; optional network features must disclose data use and limits.
+- No unlimited free cloud AI is included. The current photo reel and image labelling are local-first; cloud AI would require a separate optional service and clear usage limits.
 
 ## Build and download
-
 GitHub Actions builds a debug APK. Open the repository's Actions tab, select a successful **Android APK** run, and download the `Abhishek-Yadav-Studio-debug-apk` artifact. This is a debug build, not a Play Store release.
 
 ## Design principles
-
 - Keep core editing local-first and avoid mandatory paid services.
 - Process still-image labels on-device; this feature does not upload image bytes.
 - Preserve source media and keep project edits reversible where possible.
@@ -42,7 +39,6 @@ GitHub Actions builds a debug APK. Open the repository's Actions tab, select a s
 - Verify exports and clearly report errors instead of claiming success.
 
 ## Build requirements
-
 - Android Gradle Plugin 8.7.3
 - Kotlin 2.0.21
 - Java 17

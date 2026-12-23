@@ -632,7 +632,7 @@ private fun Workspace(
 
         Text(status, color = MaterialTheme.colorScheme.secondary)
         Text("Still not implemented: automatic audio transcription/forced alignment, full vision-language story understanding, animated camera moves/transitions, burned-in captions, music ducking/SFX, licensed B-roll retrieval, and automatic defect repair. Script timing is an estimate, not a substitute for speech recognition.", style = MaterialTheme.typography.bodySmall)
-        Text("Preview 1.2.0 • Vertical 9:16 export + offline sentence/image planner, estimated caption cues, photo reel export, image labels, trim/export and SRT tools", style = MaterialTheme.typography.labelSmall)
+        Text("Preview 1.3.0 • Vertical 9:16 export + offline sentence/image planner, estimated caption cues, photo reel export, image labels, trim/export and SRT tools", style = MaterialTheme.typography.labelSmall)
     }
 }
 

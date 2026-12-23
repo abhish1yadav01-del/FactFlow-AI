@@ -66,7 +66,7 @@ object ImageUnderstanding {
 }
 
 @Composable
-fun ImageUnderstandingPanel(images: List<Pair<Uri, String>>) {
+fun ImageUnderstandingPanel(\n    images: List<Pair<Uri, String>>,\n    onLabelsReady: (Map<Uri, List<RecognizedImageLabel>>) -> Unit = {}\n) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var analyzing by remember { mutableStateOf(false) }
@@ -92,7 +92,7 @@ fun ImageUnderstandingPanel(images: List<Pair<Uri, String>>) {
                     var failures = 0
                     images.forEach { (uri, name) ->
                         try {
-                            results += name to ImageUnderstanding.analyze(context, uri)
+                            val labels = ImageUnderstanding.analyze(context, uri)\n                            results += name to labels\n                            byUri[uri] = labels
                         } catch (_: Exception) {
                             failures++
                         }

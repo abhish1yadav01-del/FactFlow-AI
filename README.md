@@ -1,4 +1,4 @@
-# FactFlow AI
+# Abhishek Yadav Studio
 
 Android-first, local-first video editing workspace for Hindi/Hinglish storytelling videos.
 
@@ -30,7 +30,7 @@ This is a functional editing foundation and not yet the complete one-tap AI edit
 
 ## Build and download
 
-GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispatch. Open the repository's Actions tab, select a successful **Android APK** run, and download the `FactFlow-AI-debug-apk` artifact. It is a debug build, not a Play Store release.
+GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispatch. Open the repository's Actions tab, select a successful **Android APK** run, and download the `Abhishek-Yadav-Studio-debug-apk` artifact. It is a debug build, not a Play Store release.
 
 ## Design principles
 

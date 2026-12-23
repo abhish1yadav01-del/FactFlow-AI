@@ -153,6 +153,7 @@ private fun Workspace(
 ) {
     val context = LocalContext.current
     val videos = files.filter { it.mime.startsWith("video/") }
+    val stills = files.filter { it.mime.startsWith("image/") }
     var chosen by remember { mutableStateOf<Uri?>(null) }
     LaunchedEffect(videos) { if (chosen == null || videos.none { it.uri == chosen }) chosen = videos.firstOrNull()?.uri }
     val clip = videos.firstOrNull { it.uri == chosen } ?: videos.firstOrNull()
@@ -168,6 +169,7 @@ private fun Workspace(
     var status by remember { mutableStateOf("Import media to begin. Your project is saved on this device.") }
     var busy by remember { mutableStateOf(false) }
     var sequenceBusy by remember { mutableStateOf(false) }
+    var photoExportBusy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<File?>(null) }
     var storyScript by remember { mutableStateOf(context.getSharedPreferences(PROJECT_PREFS, 0).getString("story_script", "") ?: "") }
     var planScores by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -376,7 +378,71 @@ private fun Workspace(
             Text("Preview only: imported audio is not yet mixed into the exported video.")
         }
 
-        ImageUnderstandingPanel(images = files.filter { it.mime.startsWith("image/") }.map { it.uri to it.name })
+        ImageUnderstandingPanel(images = stills.map { it.uri to it.name })
+
+        HorizontalDivider()
+        Text("ONE-TAP PHOTO REEL", style = MaterialTheme.typography.titleMedium)
+        Text("Build a slideshow from your imported still images and place your selected voiceover underneath. Photos stay in the order you imported them; each photo is timed to share the narration duration. This is a reliable first automatic sync, not AI scene-by-scene matching.")
+        Button(
+            enabled = stills.isNotEmpty() && audioClip != null && audioClip.duration > 0L && !photoExportBusy,
+            onClick = {
+                val narration = audioClip
+                if (narration == null || narration.duration <= 0L || stills.isEmpty()) {
+                    status = "Import one narration audio file and at least one image first."
+                } else {
+                    val totalMs = narration.duration
+                    val baseMs = totalMs / stills.size
+                    val remainderMs = totalMs % stills.size
+                    if (baseMs < 500L) {
+                        status = "There are too many images for this short narration. Use fewer images or a longer voiceover."
+                    } else {
+                        val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+                        directory.mkdirs()
+                        val output = File(directory, "AbhishekYadavStudio_AutoReel_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4")
+                        val estimatedBytes = (totalMs * 180L).coerceAtLeast(8_000_000L)
+                        if (directory.usableSpace < estimatedBytes / 3L) {
+                            status = "Not enough free storage for a safe export. Free space and try again."
+                        } else {
+                            photoExportBusy = true
+                            status = "Preparing ${stills.size} images for ${time(totalMs)} of narration…"
+                            runCatching {
+                                val imageItems = stills.mapIndexed { index, image ->
+                                    val imageDuration = baseMs + if (index < remainderMs) 1L else 0L
+                                    val mediaItem = MediaItem.Builder()
+                                        .setUri(image.uri)
+                                        .setImageDurationMs(imageDuration)
+                                        .build()
+                                    EditedMediaItem.Builder(mediaItem).setFrameRate(30).build()
+                                }
+                                val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(narration.uri))
+                                    .setDurationUs(totalMs * 1000L)
+                                    .build()
+                                val imageSequence = EditedMediaItemSequence.Builder(imageItems).build()
+                                val voiceSequence = EditedMediaItemSequence.Builder(listOf(voiceItem)).build()
+                                val composition = Composition.Builder(imageSequence, voiceSequence).build()
+                                val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
+                                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                        photoExportBusy = false
+                                        result = output
+                                        status = "Auto photo reel exported with narration: ${output.name}"
+                                    }
+                                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                                        photoExportBusy = false
+                                        status = "Auto reel export failed: ${exportException.message ?: "Unsupported image/audio format"}"
+                                    }
+                                }).build()
+                                transformer.start(composition, output.absolutePath)
+                            }.onFailure {
+                                photoExportBusy = false
+                                status = "Could not start auto reel export: ${it.message ?: "Unknown error"}"
+                            }
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (photoExportBusy) "Creating your photo reel…" else "Auto-sync images + narration and export MP4") }
+        Text("Current automatic mode: import-order slideshow + full-length voiceover, 30 fps. It does not yet create semantic scene matches, animated camera moves, transitions, or burned-in captions.", style = MaterialTheme.typography.bodySmall)
 
         HorizontalDivider()
         Text("STORY SCRIPT & OFFLINE EDIT PLANNER", style = MaterialTheme.typography.titleMedium)

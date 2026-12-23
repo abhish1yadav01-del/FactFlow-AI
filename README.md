@@ -1,44 +1,44 @@
 # Abhishek Yadav Studio
 
-Android-first, local-first video editing workspace for Hindi/Hinglish storytelling videos.
+Android-first, local-first editing workspace for Hindi/Hinglish storytelling videos.
 
-## Current build: 0.4.0 preview
+## Current preview: 0.9.0
 
-Implemented in the Android app:
+### Implemented
 - Import multiple video, audio and image files using Android's document picker.
-- Retain read access to imported media and save the media bin locally.
-- Preview videos using Media3.
-- Trim a selected video and export it as MP4.
-- Assemble multiple imported video clips into one MP4 in import order using Media3 Transformer.
-- Create, edit, retime and delete Hindi/Hinglish/English subtitle cues.
-- Save and restore subtitle drafts with the local project.
-- Export subtitle cues as UTF-8 SubRip (.srt) and share them.
-- Share completed MP4 exports through Android's secure FileProvider.
-- CI builds a debug APK on pushes to main.
+- Retain media read access and save project references locally.
+- Preview imported videos and audio.
+- Trim a selected video and export MP4.
+- Assemble multiple video clips in their current import order.
+- Create, edit, retime and export subtitle cues as UTF-8 SRT.
+- Offline filename-keyword planner for suggesting video clip order from a pasted narration.
+- On-device image labelling using the bundled Google ML Kit base model; imported still images can be analysed locally and likely labels with confidence scores are shown.
+- Offline visual-change inspection for video footage.
 
-Important limitations (not yet implemented):
-- No speech-to-text engine is integrated. Subtitles must currently be entered manually.
-- Multi-clip assembly follows import order; it does not understand narration, detect scenes, choose takes or determine story order.
-- Subtitle files are exported separately; captions are not yet burned into the video.
-- No automatic silence/mistake removal, script-to-footage matching, AI B-roll, animated captions, transitions or motion graphics.
-- No audio ducking, voice isolation, noise reduction, music/SFX mixing or audio mastering.
-- No automatic color matching, subject tracking, face tracking or smart reframing.
-- No full quality engine for black/frozen-frame detection, sync validation, automatic repair or resumable rendering.
-- No guarantee of offline AI or unlimited free cloud AI.
+### Important limitations
+This is an incremental preview, not yet the complete one-tap AI editor.
 
-This is a functional editing foundation and not yet the complete one-tap AI editor described in the product specification. The app has not been physically validated on every supported Android device.
+- No speech-to-text engine is integrated; narration is not yet transcribed from imported audio.
+- No word-level speech timestamps or automatic Hindi/Hinglish captions.
+- Image labels are broad visual categories. They do not yet understand story context or match images to narration segments.
+- The offline filename planner matches names, not visual meaning.
+- Still images are not yet automatically placed into a narration-timed video timeline.
+- Subtitle cues are exported separately and are not burned into video.
+- No automatic transitions, motion graphics, animated captions, B-roll sourcing, or audio mixing/ducking.
+- No complete quality repair or resumable render pipeline.
+- No guarantee of unlimited free cloud AI. Core editing should remain local-first; optional network features must disclose data use and limits.
 
 ## Build and download
 
-GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispatch. Open the repository's Actions tab, select a successful **Android APK** run, and download the `Abhishek-Yadav-Studio-debug-apk` artifact. It is a debug build, not a Play Store release.
+GitHub Actions builds a debug APK. Open the repository's Actions tab, select a successful **Android APK** run, and download the `Abhishek-Yadav-Studio-debug-apk` artifact. This is a debug build, not a Play Store release.
 
 ## Design principles
 
 - Keep core editing local-first and avoid mandatory paid services.
+- Process still-image labels on-device; this feature does not upload image bytes.
 - Preserve source media and keep project edits reversible where possible.
 - Never silently cut words, syllables or meaningful pauses.
-- Keep narration intelligible and primary.
-- Avoid unrelated B-roll, repetitive effects and deceptive retention tactics.
+- Treat AI outputs as suggestions and expose uncertainty.
 - Verify exports and clearly report errors instead of claiming success.
 
 ## Build requirements
@@ -46,14 +46,7 @@ GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispat
 - Android Gradle Plugin 8.7.3
 - Kotlin 2.0.21
 - Java 17
-- Gradle 8.9 (provisioned in GitHub Actions)
+- Gradle 8.9
 - Android compile SDK 35, min SDK 26
 
-See `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md`, `docs/TEST_PLAN.md` and `knowledge-base/`.
-
-
-## 0.6.0 preview update
-- Added a persistent narration/script field for Hindi, Hinglish and English.
-- Added an offline filename-keyword planner that scores imported video filenames against the pasted narration and suggests a clip order.
-- Added JSON edit-decision-list export with script, clip URI, duration, order and keyword score.
-- Important limitation: this planner matches filenames only. It does not inspect video frames, transcribe imported audio, or understand semantic scene content.
+See `docs/PRODUCT_SPEC.md`, `docs/ARCHITECTURE.md`, and `docs/TEST_PLAN.md`.

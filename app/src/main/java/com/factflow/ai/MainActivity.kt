@@ -29,6 +29,8 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.Effects
+import androidx.media3.effect.Presentation
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -447,7 +449,7 @@ private fun Workspace(
                                             .setUri(Uri.parse(scene.imageUri))
                                             .setImageDurationMs(scene.durationMs)
                                             .build()
-                                        EditedMediaItem.Builder(mediaItem).setFrameRate(30).build()
+                                        EditedMediaItem.Builder(mediaItem).setFrameRate(30).setEffects(Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(720, 1280, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)))).build()
                                     }
                                 } else {
                                     stills.mapIndexed { index, image ->
@@ -456,7 +458,7 @@ private fun Workspace(
                                             .setUri(image.uri)
                                             .setImageDurationMs(imageDuration)
                                             .build()
-                                        EditedMediaItem.Builder(mediaItem).setFrameRate(30).build()
+                                        EditedMediaItem.Builder(mediaItem).setFrameRate(30).setEffects(Effects(emptyList(), listOf(Presentation.createForWidthAndHeight(720, 1280, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)))).build()
                                     }
                                 }
                                 val voiceItem = EditedMediaItem.Builder(MediaItem.fromUri(narration.uri))

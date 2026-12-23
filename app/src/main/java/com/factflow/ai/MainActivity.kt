@@ -426,7 +426,8 @@ private fun Workspace(
                     val totalMs = narration.duration
                     val baseMs = totalMs / stills.size
                     val remainderMs = totalMs % stills.size
-                    if (baseMs < 500L) {
+                    val minimumSceneMs = if (storyPlan.isNotEmpty()) totalMs / storyPlan.size else baseMs
+                    if (minimumSceneMs < 500L) {
                         status = "There are too many images for this short narration. Use fewer images or a longer voiceover."
                     } else {
                         val directory = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir

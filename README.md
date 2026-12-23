@@ -14,7 +14,9 @@ Android-first, local-first editing workspace for Hindi/Hinglish storytelling vid
 - Offline filename-keyword planner for suggesting video clip order from a pasted narration.
 - On-device image labelling using the bundled Google ML Kit base model; imported still images can be analysed locally.
 - Offline visual-change inspection for video footage.
-- Offline story planner: splits a pasted narration script into sentence/beat segments, scores imported images using on-device ML Kit labels plus filenames, assigns suggested images, and allocates variable durations across the selected narration length.\n- Script-estimated caption cues: creates editable Hindi/Hinglish/English subtitle chunks with estimated timings and exports them as SRT. These timings are estimates from script length, not speech recognition.\n- One-tap photo reel export uses the generated story plan when available, otherwise falls back to import-order timing; narration is placed on a parallel audio sequence.
+- Offline story planner: splits a pasted narration script into sentence/beat segments, scores imported images using on-device ML Kit labels plus filenames, assigns suggested images, and allocates variable durations across the selected narration length.
+- Script-estimated caption cues: creates editable Hindi/Hinglish/English subtitle chunks with estimated timings and exports them as SRT. These timings are estimates from script length, not speech recognition.
+- One-tap photo reel export uses the generated story plan when available, otherwise falls back to import-order timing; narration is placed on a parallel audio sequence.
 
 ### Important limitations
 This is a useful automatic slideshow milestone, not yet a full AI editor.

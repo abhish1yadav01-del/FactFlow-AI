@@ -61,7 +61,6 @@ object StoryAutoPlanner {
         val raw = sentences.mapIndexed { index, sentence ->
             val words = tokens(sentence)
             val ranked = images.map { image ->
-                val visualTokens = tokens(image.labels.joinToString(" ") + " " + image.name)
                 val labelTokens = tokens(image.labels.joinToString(" "))
                 val labelScore = words.intersect(labelTokens).size
                 val nameScore = words.intersect(tokens(image.name)).size

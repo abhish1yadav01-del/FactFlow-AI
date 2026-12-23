@@ -23,5 +23,6 @@ dependencies {
  implementation("androidx.media3:media3-transformer:1.5.1")
  implementation("androidx.core:core-ktx:1.15.0")
  implementation("com.google.mlkit:image-labeling:17.0.9")
+ testImplementation("junit:junit:4.13.2")
  debugImplementation("androidx.compose.ui:ui-tooling")
 }

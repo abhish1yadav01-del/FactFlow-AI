@@ -2,7 +2,7 @@
 
 Android-first, local-first editing workspace for Hindi/Hinglish storytelling videos.
 
-## Current preview: 1.2.0
+## Current preview: 1.3.0
 
 ### Implemented in this preview
 - Import multiple video, audio and image files using Android's document picker.
@@ -16,6 +16,7 @@ Android-first, local-first editing workspace for Hindi/Hinglish storytelling vid
 - Offline visual-change inspection for video footage.
 - Offline story planner: splits a pasted narration script into sentence/beat segments, scores imported images using on-device ML Kit labels plus filenames, assigns suggested images, and allocates variable durations across the selected narration length.
 - Script-estimated caption cues: creates editable Hindi/Hinglish/English subtitle chunks with estimated timings and exports them as SRT. These timings are estimates from script length, not speech recognition.
+- Short narration safety: adjacent narration beats are combined when needed so generated scenes are at least 500 ms; scripts too short for a safe scene are rejected rather than producing invalid timing.
 - One-tap photo reel export uses the generated story plan when available, otherwise falls back to import-order timing; narration is placed on a parallel audio sequence.
 
 ### Important limitations

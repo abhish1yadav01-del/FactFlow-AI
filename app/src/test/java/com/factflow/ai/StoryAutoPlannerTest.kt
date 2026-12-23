@@ -36,6 +36,34 @@ class StoryAutoPlannerTest {
     }
 
     @Test
+    fun shortNarrationMergesBeatsInsteadOfCreatingSubHalfSecondScenes() {
+        val images = listOf(
+            StoryImageAsset("content://one", "one.jpg", listOf("Lion")),
+            StoryImageAsset("content://two", "two.jpg", listOf("Forest")),
+            StoryImageAsset("content://three", "three.jpg", listOf("River"))
+        )
+        val plan = StoryAutoPlanner.build(
+            "The lion wakes. It walks outside. It reaches the forest. It finds a river. The journey ends.",
+            images,
+            1_200L
+        )
+        assertTrue(plan.isNotEmpty())
+        assertTrue(plan.size <= 2)
+        assertTrue(plan.all { it.durationMs >= 500L })
+        assertEquals(1_200L, plan.sumOf { it.durationMs })
+    }
+
+    @Test
+    fun audioShorterThanMinimumSceneIsRejected() {
+        val plan = StoryAutoPlanner.build(
+            "A short story.",
+            listOf(StoryImageAsset("content://one", "one.jpg")),
+            400L
+        )
+        assertTrue(plan.isEmpty())
+    }
+
+    @Test
     fun blankScriptDoesNotCreateScenes() {
         assertTrue(StoryAutoPlanner.build("  ", listOf(StoryImageAsset("u", "a.jpg")), 5_000L).isEmpty())
     }

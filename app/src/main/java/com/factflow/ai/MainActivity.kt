@@ -585,7 +585,7 @@ private fun Workspace(
 
         Text(status, color = MaterialTheme.colorScheme.secondary)
         Text("Not implemented yet: imported-audio transcription, true visual scene understanding, word-level auto captions, burned-in animated captions, audio mixing into exports, B-roll sourcing, and automatic quality repair.", style = MaterialTheme.typography.bodySmall)
-        Text("Preview 0.9.0 • Projects, trim/export, offline image labelling, clip planner, audio preview and SRT export", style = MaterialTheme.typography.labelSmall)
+        Text("Preview 1.0.0 • Auto photo slideshow + narration export, offline image labels, trim/export and SRT tools", style = MaterialTheme.typography.labelSmall)
     }
 }
 

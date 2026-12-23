@@ -54,8 +54,16 @@ object StoryAutoPlanner {
         totalDurationMs: Long
     ): List<StorySceneAssignment> {
         if (images.isEmpty() || totalDurationMs <= 0L) return emptyList()
-        val sentences = splitNarration(script)
-        if (sentences.isEmpty()) return emptyList()
+        val parsedSentences = splitNarration(script)
+        if (parsedSentences.isEmpty() || totalDurationMs < 500L) return emptyList()
+
+        // Keep every narration beat, but never create scenes shorter than 500 ms.
+        // When the script has more beats than the audio can reasonably display,
+        // combine adjacent beats into the available number of scenes.
+        val maxScenes = (totalDurationMs / 500L).coerceAtLeast(1L)
+            .coerceAtMost(parsedSentences.size.toLong()).toInt()
+        val groupSize = kotlin.math.ceil(parsedSentences.size.toDouble() / maxScenes).toInt()
+        val sentences = parsedSentences.chunked(groupSize).map { it.joinToString(" ") }
 
         val used = mutableSetOf<String>()
         val raw = sentences.mapIndexed { index, sentence ->
@@ -80,10 +88,14 @@ object StoryAutoPlanner {
 
         val weights = raw.map { maxOf(1, tokens(it.first).size) }
         val totalWeight = weights.sum().coerceAtLeast(1)
+        val distributableMs = totalDurationMs - (500L * raw.size)
+        var distributedMs = 0L
         var elapsed = 0L
         return raw.mapIndexed { index, item ->
-            val duration = if (index == raw.lastIndex) totalDurationMs - elapsed
-                else (totalDurationMs * weights[index] / totalWeight).coerceAtLeast(1L)
+            val extraMs = if (index == raw.lastIndex) distributableMs - distributedMs
+                else distributableMs * weights[index] / totalWeight
+            distributedMs += extraMs
+            val duration = 500L + extraMs
             elapsed += duration
             StorySceneAssignment(
                 imageUri = item.second.uri,

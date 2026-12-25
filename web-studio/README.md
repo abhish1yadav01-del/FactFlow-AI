@@ -6,7 +6,7 @@ A separate, browser-based, local-first image-to-video editing workspace. The exi
 
 After GitHub Pages is enabled and the deployment workflow succeeds:
 
-`https://abhish1yadav01-del.github.io/FactFlow-AI/web-studio/`
+`https://abhish1yadav01-del.github.io/FactFlow-AI/`
 
 You can also run it locally by opening `index.html` in a modern browser.
 
